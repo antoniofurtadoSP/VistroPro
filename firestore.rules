@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, email, displayName, photoURL, role, createdAt
+    //
+    // Collection: properties
+    // Fields: id, address, city, ownerName, type, imageUrl, createdBy, createdAt
+    //
+    // Collection: inspections
+    // Fields: id, propertyId, inspectorId, status, type, date, summary, signatureUrl
+    //
+    // Collection: inspections/{id}/items
+    // Fields: id, inspectionId, area, item, condition, notes, photos
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "antonioclaudiofp@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isInspector() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'inspector';
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt']) &&
+             data.uid is string && data.email is string && isValidEmail(data.email) &&
+             data.role in ['admin', 'inspector', 'client'];
+    }
+
+    function isValidProperty(data) {
+      return hasOnlyAllowedFields(['id', 'address', 'city', 'ownerName', 'type', 'imageUrl', 'createdBy', 'createdAt']) &&
+             data.address is string && data.address.size() > 0 && data.address.size() < 500 &&
+             data.createdBy == request.auth.uid;
+    }
+
+    function isValidInspection(data) {
+      return hasOnlyAllowedFields(['id', 'propertyId', 'inspectorId', 'status', 'type', 'date', 'summary', 'signatureUrl']) &&
+             data.status in ['draft', 'in_progress', 'completed'] &&
+             data.type in ['entry', 'exit', 'routine'] &&
+             data.inspectorId == request.auth.uid;
+    }
+
+    function isValidInspectionItem(data) {
+      return hasOnlyAllowedFields(['id', 'inspectionId', 'area', 'item', 'condition', 'notes', 'photos']) &&
+             data.condition in ['new', 'good', 'fair', 'poor', 'damaged'] &&
+             data.area is string && data.item is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role != 'admin';
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && 
+                    (isOwner(userId) ? request.resource.data.role == resource.data.role : true);
+    }
+
+    match /properties/{propertyId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidProperty(request.resource.data);
+      allow update: if isAuthenticated() && (resource.data.createdBy == request.auth.uid || isAdmin()) && isValidProperty(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.createdBy == request.auth.uid || isAdmin());
+    }
+
+    match /inspections/{inspectionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidInspection(request.resource.data);
+      allow update: if isAuthenticated() && (resource.data.inspectorId == request.auth.uid || isAdmin()) && isValidInspection(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.inspectorId == request.auth.uid || isAdmin());
+
+      match /items/{itemId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidInspectionItem(request.resource.data);
+        allow update: if isAuthenticated() && isValidInspectionItem(request.resource.data);
+        allow delete: if isAuthenticated() && (get(/databases/$(database)/documents/inspections/$(inspectionId)).data.inspectorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

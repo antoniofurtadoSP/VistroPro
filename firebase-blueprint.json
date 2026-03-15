@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "inspector", "client"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Real estate property details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "type": { "type": "string", "enum": ["house", "apartment", "commercial"] },
+        "imageUrl": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["address", "createdBy"]
+    },
+    "Inspection": {
+      "title": "Inspection",
+      "description": "Property inspection record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "inspectorId": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "in_progress", "completed"] },
+        "type": { "type": "string", "enum": ["entry", "exit", "routine"] },
+        "date": { "type": "string", "format": "date-time" },
+        "summary": { "type": "string" },
+        "signatureUrl": { "type": "string" }
+      },
+      "required": ["propertyId", "inspectorId", "status"]
+    },
+    "InspectionItem": {
+      "title": "Inspection Item",
+      "description": "Individual item or area being inspected",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "inspectionId": { "type": "string" },
+        "area": { "type": "string" },
+        "item": { "type": "string" },
+        "condition": { "type": "string", "enum": ["new", "good", "fair", "poor", "damaged"] },
+        "notes": { "type": "string" },
+        "photos": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["inspectionId", "area", "item", "condition"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "properties/{propertyId}": {
+      "schema": "Property",
+      "description": "Property listings"
+    },
+    "inspections/{inspectionId}": {
+      "schema": "Inspection",
+      "description": "Inspection records"
+    },
+    "inspections/{inspectionId}/items/{itemId}": {
+      "schema": "InspectionItem",
+      "description": "Items within an inspection"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "VistoPro: Real Estate Inspections",
+  "description": "A professional real estate inspection and property management platform with AI-powered reporting and real-time collaboration.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}
